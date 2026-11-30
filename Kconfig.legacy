@@ -105,6 +105,26 @@ config LEGACY_VOICE_ENCODER_IDLE_FREE
       dictation or app microphone session ends, instead of keeping it
       from the first session on.
 
+config LEGACY_MIC_STATIC_FIFO
+    bool "Microphone queue in static RAM"
+    depends on MIC && CCM_SIZE != 0
+    default y if RELEASE
+    help
+      Keep the queue between the microphone interrupt and its clients in
+      a static buffer in SRAM, which the kernel heap in core-coupled RAM
+      leaves unused, instead of allocating it from the kernel heap when
+      a session starts. Release builds only: a debug build of snowy has
+      too little SRAM left.
+
+config LEGACY_MIC_STATIC_FIFO_MS
+    int "Microphone queue length (ms)"
+    depends on LEGACY_MIC_STATIC_FIFO
+    range 128 320
+    default 224
+    help
+      224 ms (7168 bytes) fits the SRAM a snowy release build leaves
+      unused.
+
 config LEGACY_HEAP_HEARTBEAT_LOG
     bool "Log the kernel heap at each heartbeat"
     default y

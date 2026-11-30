@@ -114,6 +114,22 @@ static void prv_dispatch(void *data) {
   pbl_mutex_unlock(&s_src.lock);
 }
 
+#ifdef CONFIG_LEGACY_MIC_STATIC_FIFO
+static uint8_t s_fifo_static[FIFO_BYTES(CONFIG_LEGACY_MIC_STATIC_FIFO_MS)];
+
+static uint8_t *prv_alloc_fifo(uint16_t *size) {
+  unsigned int used, free_bytes, max_free;
+
+  pbl_heap_stats(pbl_malloc_heap(), &used, &free_bytes, &max_free);
+  if (max_free < FIFO_HEAP_RESERVE_BYTES) {
+    PBL_LOG_ERR("No memory for the mic packets (max_free %u B)", max_free);
+    return nullptr;
+  }
+
+  *size = sizeof(s_fifo_static);
+  return s_fifo_static;
+}
+#else
 static uint8_t *prv_alloc_fifo(uint16_t *size) {
   unsigned int used, free_bytes, max_free;
 
@@ -137,10 +153,13 @@ static uint8_t *prv_alloc_fifo(uint16_t *size) {
   PBL_LOG_ERR("No memory for the mic queue (max_free %u B)", max_free);
   return nullptr;
 }
+#endif
 
 static void prv_free_locked(void) {
   pbl_audio_buf_free(s_src.ring);
+#ifndef CONFIG_LEGACY_MIC_STATIC_FIFO
   pbl_free(s_src.fifo_storage);
+#endif
   s_src.ring = nullptr;
   s_src.fifo_storage = nullptr;
 }

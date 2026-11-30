@@ -283,6 +283,13 @@ pbl_clar_test(test_mic_manager
   OVERRIDES dummy_board
 )
 
+pbl_clar_test(test_mic_source
+  SOURCES
+    pebble/services/mic_manager/mic_source.c
+  DEFINES CONFIG_LEGACY_MIC_STATIC_FIFO CONFIG_LEGACY_MIC_STATIC_FIFO_MS=224
+  OVERRIDES dummy_board
+)
+
 pbl_clar_test(test_mic_stream
   SOURCES
     pebble/services/mic_stream/mic_stream.c
