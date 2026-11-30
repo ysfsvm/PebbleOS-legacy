@@ -154,6 +154,34 @@ void test_heap_diag__walk_reports_a_change(void) {
   cl_assert_equal_i(pbl_heap_walk_next(&s_heap, &walk, blocks, 2), -EAGAIN);
 }
 
+void test_heap_diag__walk_reports_a_free_that_merges_blocks(void) {
+  struct pbl_heap_walk walk;
+  struct pbl_heap_walk_block blocks[2];
+
+  void *first = pbl_heap_alloc(&s_heap, 16, 1);
+  void *second = pbl_heap_alloc(&s_heap, 16, 2);
+  pbl_heap_alloc(&s_heap, 16, 3);
+  pbl_heap_free(&s_heap, first, 0);
+  pbl_heap_walk_start(&s_heap, &walk);
+  cl_assert_equal_i(pbl_heap_walk_next(&s_heap, &walk, blocks, 2), 2);
+  pbl_heap_free(&s_heap, second, 0);
+
+  cl_assert_equal_i(pbl_heap_walk_next(&s_heap, &walk, blocks, 2), -EAGAIN);
+}
+
+void test_heap_diag__walk_reports_a_realloc(void) {
+  struct pbl_heap_walk walk;
+  struct pbl_heap_walk_block blocks[2];
+
+  void *first = pbl_heap_alloc(&s_heap, 16, 1);
+  pbl_heap_alloc(&s_heap, 16, 2);
+  pbl_heap_walk_start(&s_heap, &walk);
+  cl_assert_equal_i(pbl_heap_walk_next(&s_heap, &walk, blocks, 2), 2);
+  cl_assert(pbl_heap_realloc(&s_heap, first, 64, 4) != nullptr);
+
+  cl_assert_equal_i(pbl_heap_walk_next(&s_heap, &walk, blocks, 2), -EAGAIN);
+}
+
 void test_heap_diag__walk_steps_through_every_block(void) {
   struct pbl_heap_walk walk;
   struct pbl_heap_walk_block blocks[3];
