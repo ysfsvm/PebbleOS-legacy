@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2024 Google LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
+#include <errno.h>
 #include <inttypes.h>
 #include <stdckdint.h>
 #include <stddef.h>
@@ -183,6 +184,42 @@ void pbl_heap_stats(struct pbl_heap *heap, unsigned int *used, unsigned int *fre
   }
 }
 
+#ifdef CONFIG_LEGACY_HEAP_DIAG
+void pbl_heap_walk_start(struct pbl_heap *heap, struct pbl_heap_walk *walk) {
+  prv_lock(heap);
+  walk->next = heap->begin;
+  walk->generation = heap->generation;
+  prv_unlock(heap);
+}
+
+int pbl_heap_walk_next(struct pbl_heap *heap, struct pbl_heap_walk *walk,
+                       struct pbl_heap_walk_block *blocks, size_t max) {
+  int count = 0;
+
+  prv_lock(heap);
+  if (walk->generation != heap->generation) {
+    prv_unlock(heap);
+    return -EAGAIN;
+  }
+  HeapInfo_t *block = (HeapInfo_t *)walk->next;
+  while ((block < heap->end) && ((size_t)count < max)) {
+    blocks[count] = (struct pbl_heap_walk_block){
+#ifdef CONFIG_MALLOC_INSTRUMENTATION
+      .pc = block->is_allocated ? block->pc : 0,
+#endif
+      .bytes = block->Size * ALIGNMENT_SIZE,
+      .allocated = block->is_allocated,
+    };
+    count++;
+    block = get_next_block(heap, block);
+  }
+  walk->next = block;
+  prv_unlock(heap);
+
+  return count;
+}
+#endif
+
 void pbl_heap_init(struct pbl_heap *heap, void *start, void *end, bool fuzz_on_free) {
   PBL_ASSERTN(start && end);
 
@@ -248,6 +285,9 @@ void *pbl_heap_alloc(struct pbl_heap *heap, size_t nbytes, uintptr_t caller) {
 #endif
 
       heap->current_size += allocated_block->Size * ALIGNMENT_SIZE;
+#ifdef CONFIG_LEGACY_HEAP_DIAG
+      heap->generation++;
+#endif
       if (heap->current_size > heap->high_water_mark) {
         heap->high_water_mark = heap->current_size;
       }
@@ -309,6 +349,9 @@ void pbl_heap_free(struct pbl_heap *heap, void *ptr, uintptr_t caller) {
     heap_info_ptr->pc = caller;
 #endif
     heap->current_size -= heap_info_ptr->Size * ALIGNMENT_SIZE;
+#ifdef CONFIG_LEGACY_HEAP_DIAG
+    heap->generation++;
+#endif
 
     /* If the segment to be freed is at the begin of the heap,   */
     /* then we do not have to merge or update any sizes of the  */

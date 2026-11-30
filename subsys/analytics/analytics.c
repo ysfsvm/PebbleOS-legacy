@@ -43,8 +43,15 @@ static void prv_heartbeat_timer_cb(struct pbl_work *work);
 
 static PBL_DELAYED_WORK_DEFINE(s_heartbeat_timer, prv_heartbeat_timer_cb);
 
+#ifdef CONFIG_LEGACY_HEAP_DIAG
+#include "heap_diag.h"
+#endif
+
 static void (*const s_init[])(void) = {
   pbl_analytics__native_init,
+#ifdef CONFIG_LEGACY_HEAP_DIAG
+  heap_diag_init,
+#endif
 };
 
 static void (*const s_heartbeat[])(void) = {

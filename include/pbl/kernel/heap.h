@@ -71,6 +71,10 @@ struct pbl_heap {
   pbl_heap_error_handler_t double_free_handler;
   /** Fill freed memory with a junk pattern (non-release builds). */
   bool fuzz_on_free;
+#ifdef CONFIG_LEGACY_HEAP_DIAG
+  /** Count of allocations and frees, to detect changes during a walk. */
+  uint16_t generation;
+#endif
 
   /** Corrupted block found while locked, reported once unlocked. */
   void *corrupt_block;
@@ -280,5 +284,47 @@ typedef void (*pbl_heap_dump_cb_t)(const char *line, void *arg);
  * @param arg Passed to @p cb.
  */
 void pbl_heap_dump(struct pbl_heap *heap, pbl_heap_dump_cb_t cb, void *arg);
+
+#ifdef CONFIG_LEGACY_HEAP_DIAG
+/** A heap walk in steps, see pbl_heap_walk_next(). */
+struct pbl_heap_walk {
+  /** Next block to read. */
+  const HeapInfo_t *next;
+  /** Heap generation when the walk started. */
+  uint16_t generation;
+};
+
+/** One block, as a walk reads it. */
+struct pbl_heap_walk_block {
+  /** Caller that allocated it (0 without @c CONFIG_MALLOC_INSTRUMENTATION). */
+  uintptr_t pc;
+  /** Size, including the block header. */
+  uint32_t bytes;
+  /** Allocated, rather than free. */
+  bool allocated;
+};
+
+/**
+ * @brief Start a walk at the first block.
+ *
+ * @param heap Heap.
+ * @param[out] walk Walk state.
+ */
+void pbl_heap_walk_start(struct pbl_heap *heap, struct pbl_heap_walk *walk);
+
+/**
+ * @brief Read up to @p max blocks, with the heap locked for those blocks only.
+ *
+ * @param heap Heap.
+ * @param walk Walk state.
+ * @param[out] blocks Blocks read.
+ * @param max Capacity of @p blocks.
+ *
+ * @return Blocks read, 0 at the end, -EAGAIN if the heap changed since the walk
+ *         started (start again).
+ */
+int pbl_heap_walk_next(struct pbl_heap *heap, struct pbl_heap_walk *walk,
+                       struct pbl_heap_walk_block *blocks, size_t max);
+#endif
 
 /** @} */

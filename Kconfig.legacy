@@ -134,6 +134,18 @@ config LEGACY_HEAP_HEARTBEAT_LOG
       heartbeat (hourly), so that a flash log shows the heap over the
       uptime.
 
+config LEGACY_HEAP_DIAG
+    bool "Kernel heap diagnostic in the log"
+    select MALLOC_INSTRUMENTATION
+    help
+      Check the kernel heap every minute from the system work queue, in
+      steps of 16 blocks. Log used and free bytes and the largest free
+      block every 5 minutes and whenever the largest free block crosses
+      12, 10, 8, 6, 4, 3 or 2 KiB; log the 8 callers holding the most
+      bytes every 30 minutes and at each downward crossing. Records the
+      caller of every heap block (MALLOC_INSTRUMENTATION), 4 bytes more
+      per block in every heap. For diagnostic images.
+
 config LEGACY_ASSERT_CALLER_LR
     bool "libc assert() records its caller"
     default y
