@@ -105,6 +105,15 @@ config LEGACY_VOICE_ENCODER_IDLE_FREE
       dictation or app microphone session ends, instead of keeping it
       from the first session on.
 
+config LEGACY_HEAP_HEARTBEAT_LOG
+    bool "Log the kernel heap at each heartbeat"
+    default y
+    help
+      Log the kernel heap's used and free bytes, its largest free block
+      and its lowest headroom since the last heartbeat at info level, every
+      heartbeat (hourly), so that a flash log shows the heap over the
+      uptime.
+
 config LEGACY_ASSERT_CALLER_LR
     bool "libc assert() records its caller"
     default y

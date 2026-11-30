@@ -15,6 +15,12 @@
 #include <system/reboot_reason.h>
 #include <system/version.h>
 
+#ifdef CONFIG_LEGACY_HEAP_HEARTBEAT_LOG
+#include <pbl/logging/logging.h>
+
+PBL_LOG_MODULE_DECLARE(analytics, CONFIG_ANALYTICS_LOG_LEVEL);
+#endif
+
 #define HEARTBEAT_PERIOD_SEC     3600
 #define ANALYTICS_STRING_MAX_LEN 64
 
@@ -61,6 +67,10 @@ static void prv_collect_kernel_heap_stats(void) {
   pbl_heap_stats(heap, &used, &free_bytes, &max_free);
   uint32_t largest_free_pct = (total_size > 0) ? ((uint32_t)max_free * 100) / total_size : 0;
   PBL_ANALYTICS_SET_UNSIGNED(memory_largest_free_pct, largest_free_pct);
+#ifdef CONFIG_LEGACY_HEAP_HEARTBEAT_LOG
+  PBL_LOG_INFO("Kernel heap: used %u free %u max_free %u headroom %u", used, free_bytes, max_free,
+               (unsigned int)headroom);
+#endif
 
   // Restart the peak so heavy periods stand out
   pbl_heap_reset_high_water_mark(heap);
