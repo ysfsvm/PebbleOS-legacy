@@ -60,6 +60,20 @@ static PBL_MUTEX_DEFINE(s_lock);
 #define ENCODER_HEAP_BYTES (6600 + 2048)
 #endif
 
+#if defined(CONFIG_LEGACY_HEAP_DIAG) && defined(CONFIG_LEGACY_VOICE_ENCODER_SMALL_HEAP)
+// NB_ENC_STACK and libspeex's modes.h
+#define SCRATCH_BYTES   3000
+#define SPEEX_GET_STACK 106
+#define SCRATCH_DIAG    1
+
+static uint8_t *prv_scratch(void) {
+  uint8_t *scratch;
+
+  speex_encoder_ctl(s_encoder.enc_state, SPEEX_GET_STACK, &scratch);
+  return scratch;
+}
+#endif
+
 static bool prv_init_locked(void) {
   if (s_encoder.initialized) {
     return true;
@@ -93,6 +107,10 @@ static bool prv_init_locked(void) {
     PBL_LOG_ERR("Failed to initialize Speex encoder");
     return false;
   }
+
+#ifdef SCRATCH_DIAG
+  memset(prv_scratch(), 0xa5, SCRATCH_BYTES);
+#endif
 
   // Initialize bits structure
 #ifdef CONFIG_LEGACY_VOICE_ENCODER_SMALL_HEAP
@@ -175,6 +193,16 @@ void voice_speex_deinit(void) {
     pbl_mutex_unlock(&s_lock);
     return;
   }
+
+#ifdef SCRATCH_DIAG
+  const uint8_t *scratch = prv_scratch();
+  unsigned int scratch_used = SCRATCH_BYTES;
+
+  while (scratch_used > 0 && scratch[scratch_used - 1] == 0xa5) {
+    scratch_used--;
+  }
+  PBL_LOG_INFO("Speex scratch: %u of %u B used", scratch_used, SCRATCH_BYTES);
+#endif
 
   if (s_encoder.enc_state) {
     speex_encoder_destroy(s_encoder.enc_state);
