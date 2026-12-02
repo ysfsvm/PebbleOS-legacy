@@ -257,6 +257,16 @@ pbl_clar_test(test_voice
   OVERRIDES dummy_board
 )
 
+pbl_clar_test(test_voice_speex
+  SOURCES
+    pebble/services/voice/voice_speex.c
+  DEFINES CONFIG_MIC CONFIG_LEGACY_VOICE_ENCODER_SMALL_HEAP
+  INCLUDES
+    third_party/speex
+    third_party/speex/speex/include
+  OVERRIDES dummy_board
+)
+
 pbl_clar_test(test_voice_endpoint
   MODULES rand
   SOURCES

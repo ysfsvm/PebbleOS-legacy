@@ -105,6 +105,15 @@ config LEGACY_VOICE_ENCODER_IDLE_FREE
       dictation or app microphone session ends, instead of keeping it
       from the first session on.
 
+config LEGACY_VOICE_ENCODER_SMALL_HEAP
+    bool "Voice encoder sized to what it uses"
+    default y
+    help
+      Give the Speex encoder the 3000 byte scratch area and 320 byte bit
+      buffer it uses instead of 8000 and 2000 bytes, and fail the session
+      when the kernel heap has no block for the encoder. Without it the
+      encoder takes 13 KB and resets the watch when an allocation fails.
+
 config LEGACY_MIC_STATIC_FIFO
     bool "Microphone queue in static RAM"
     depends on MIC && CCM_SIZE != 0

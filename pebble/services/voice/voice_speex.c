@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include <pbl/kernel/assert.h>
+#include <pbl/kernel/heap.h>
 #include <pbl/kernel/malloc.h>
 #include <pbl/kernel/mutex.h>
 #include <pbl/logging/logging.h>
@@ -53,6 +54,12 @@ static PBL_MUTEX_DEFINE(s_lock);
 #define SPEEX_ENCODED_BUFFER_SIZE 320   // Max encoded frame size
 #define SPEEX_AUDIO_GAIN          3     // Audio gain multiplier (3x)
 
+#ifdef CONFIG_LEGACY_VOICE_ENCODER_SMALL_HEAP
+// State 2176, scratch 3000, frame 640, bits 320, 15 block headers, and what
+// the mic queue wants left
+#define ENCODER_HEAP_BYTES (6600 + 2048)
+#endif
+
 static bool prv_init_locked(void) {
   if (s_encoder.initialized) {
     return true;
@@ -71,6 +78,16 @@ static bool prv_init_locked(void) {
     return false;
   }
 
+#ifdef CONFIG_LEGACY_VOICE_ENCODER_SMALL_HEAP
+  unsigned int used, free_bytes, max_free;
+
+  pbl_heap_stats(pbl_malloc_heap(), &used, &free_bytes, &max_free);
+  if (max_free < ENCODER_HEAP_BYTES) {
+    PBL_LOG_ERR("No memory for the Speex encoder (max_free %u B)", max_free);
+    return false;
+  }
+#endif
+
   s_encoder.enc_state = speex_encoder_init(mode);
   if (!s_encoder.enc_state) {
     PBL_LOG_ERR("Failed to initialize Speex encoder");
@@ -78,7 +95,13 @@ static bool prv_init_locked(void) {
   }
 
   // Initialize bits structure
+#ifdef CONFIG_LEGACY_VOICE_ENCODER_SMALL_HEAP
+  s_encoder.encoded_buffer_size = SPEEX_ENCODED_BUFFER_SIZE;
+  s_encoder.encoded_buffer = pbl_malloc_check(s_encoder.encoded_buffer_size);
+  speex_bits_init_buffer(&s_encoder.bits, s_encoder.encoded_buffer, s_encoder.encoded_buffer_size);
+#else
   speex_bits_init(&s_encoder.bits);
+#endif
 
   // Initialize stereo state if stereo
   if (s_encoder.channels == 2) {
@@ -118,9 +141,11 @@ static bool prv_init_locked(void) {
   s_encoder.frame_buffer_size = s_encoder.frame_size * sizeof(int16_t) * s_encoder.channels;
   s_encoder.frame_buffer = (uint8_t *)pbl_malloc_check(s_encoder.frame_buffer_size);
 
+#ifndef CONFIG_LEGACY_VOICE_ENCODER_SMALL_HEAP
   // Allocate encoded buffer
   s_encoder.encoded_buffer_size = SPEEX_ENCODED_BUFFER_SIZE;
   s_encoder.encoded_buffer = pbl_malloc_check(s_encoder.encoded_buffer_size);
+#endif
 
   s_encoder.initialized = true;
 

@@ -51,10 +51,18 @@ set(speex_defines
   DISABLE_WARNINGS
   DISABLE_NOTIFICATIONS
 )
-list(APPEND speex_defines
-  "NB_ENC_STACK=(2000*sizeof(spx_sig_t))"
-  "NB_DEC_STACK=(1500*sizeof(spx_sig_t))"
-)
+if(CONFIG_LEGACY_VOICE_ENCODER_SMALL_HEAP)
+  # Wideband at 9800 bit/s and complexity 1 uses 2388 bytes
+  list(APPEND speex_defines
+    "NB_ENC_STACK=3000"
+    "NB_DEC_STACK=(1500*sizeof(spx_sig_t))"
+  )
+else()
+  list(APPEND speex_defines
+    "NB_ENC_STACK=(2000*sizeof(spx_sig_t))"
+    "NB_DEC_STACK=(1500*sizeof(spx_sig_t))"
+  )
+endif()
 set(speex_cflags
   -Wno-unused-but-set-variable
   -Wno-unused-variable
